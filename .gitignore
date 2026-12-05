@@ -1,0 +1,26 @@
+# Nix build outputs
+/result
+/result-*
+
+# Environment
+.env
+.env.*
+!.env.example
+.direnv/
+
+# Local secrets
+*.agekey
+/secrets/decrypted/
+
+# Editors
+.idea/
+.vscode/
+.zed/
+
+# macOS
+.DS_Store
+
+# Temporary files
+*.swp
+*.tmp
+*~
