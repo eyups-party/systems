@@ -6,7 +6,6 @@
 
 let
   inherit (config.services) immich nextcloud traefik;
-  nextcloudBackend = builtins.head config.services.nginx.virtualHosts.${nextcloud.hostName}.listen;
 in
 {
   sops.secrets."traefik/cloudflare-dns-token".restartUnits = [ "traefik.service" ];
@@ -22,17 +21,18 @@ in
         };
         websecure = {
           address = ":443";
+          asDefault = true;
           http3 = { };
           http.tls = {
             certResolver = "letsencrypt";
             domains = [ { main = "*.${vars.domains.lab}"; } ];
           };
-          # Notify Push's self-test forwards a client IP through the loopback proxy.
+          # Preserve the client IP in the Notify Push loopback self-test.
           forwardedHeaders.trustedIPs = [
             "127.0.0.1"
             "::1"
           ];
-          # Bound the request lifetime without cutting off large uploads after 60 seconds.
+          # Allow large uploads without disabling read deadlines.
           transport.respondingTimeouts.readTimeout = "1h";
         };
       };
@@ -51,20 +51,16 @@ in
       routers = {
         immich = {
           rule = "Host(`photos.${vars.domains.lab}`)";
-          entryPoints = [ "websecure" ];
           service = "immich";
         };
         nextcloud = {
           rule = "Host(`${nextcloud.hostName}`)";
-          entryPoints = [ "websecure" ];
           service = "nextcloud";
         };
       };
       services = {
         immich.loadBalancer.servers = [ { url = "http://${immich.host}:${toString immich.port}"; } ];
-        nextcloud.loadBalancer.servers = [
-          { url = "http://${nextcloudBackend.addr}:${toString nextcloudBackend.port}"; }
-        ];
+        nextcloud.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
       };
     };
   };
