@@ -19,6 +19,7 @@ in
     "nextcloud/smtp-host" = { };
     "nextcloud/smtp-password" = { };
     "nextcloud/oidc-client-secret" = { };
+    "nextcloud/openrouter-api-key" = { };
   };
 
   services = {
@@ -46,11 +47,21 @@ in
         inherit (config.services.nextcloud.package.packages.apps)
           calendar
           contacts
+          integration_openai
           mail
           notes
           tasks
           user_oidc
           ;
+
+        # Not in nixpkgs yet.
+        assistant = pkgs.fetchNextcloudApp rec {
+          appName = "assistant";
+          appVersion = "4.2.0";
+          url = "https://github.com/nextcloud-releases/assistant/releases/download/v${appVersion}/assistant-v${appVersion}.tar.gz";
+          hash = "sha256-8ZhWEvPX9tABdv/ECq8FgkyK5YTHJG1GCncdwYD+3f4=";
+          license = "agpl3Plus";
+        };
       };
 
       secrets = {
@@ -117,6 +128,7 @@ in
           inherit (occService) User;
           LoadCredential = occService.LoadCredential ++ [
             "oidc-client-secret:${config.sops.secrets."nextcloud/oidc-client-secret".path}"
+            "openrouter-api-key:${config.sops.secrets."nextcloud/openrouter-api-key".path}"
           ];
         };
         script = ''
@@ -126,7 +138,27 @@ in
             --discoveryuri=https://id.${vars.domains.personal}/.well-known/openid-configuration
           # Pocket ID is the only way in, so the login page goes straight to it.
           ${occ} config:app:set user_oidc allow_multiple_user_backends --value=0
+
+          ${occ} config:app:set integration_openai url --value=https://openrouter.ai/api/v1
+          ${occ} config:app:set integration_openai api_key --lazy --sensitive \
+            --value="$(< "$CREDENTIALS_DIRECTORY/openrouter-api-key")"
+          ${occ} config:app:set integration_openai default_completion_model_id --lazy \
+            --value=openai/gpt-6-luna
         '';
+      };
+
+      nextcloud-ai-worker = {
+        description = "Nextcloud AI task worker";
+        wantedBy = [ "multi-user.target" ];
+        requires = [ "nextcloud-setup.service" ];
+        after = [ "nextcloud-setup.service" ];
+        serviceConfig = {
+          inherit (occService) User LoadCredential;
+          # Runs Assistant requests as they arrive instead of on the next cron pass,
+          # and exits on this interval to pick up changed settings.
+          ExecStart = "${occ} taskprocessing:worker --timeout=300";
+          Restart = "always";
+        };
       };
     };
 }
