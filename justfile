@@ -29,6 +29,5 @@ tofu-show:
 tofu-apply:
     sops exec-env secrets/tofu.yaml 'exec bash tofu/netbird/state.sh apply'
 
-[positional-arguments]
-tofu-backup directory="":
-    TOFU_BACKUP_DIR="$1" sops exec-env secrets/tofu.yaml 'exec bash tofu/netbird/state.sh backup "$TOFU_BACKUP_DIR"'
+tofu-backup $directory="":
+    sops exec-env secrets/tofu.yaml 'exec bash tofu/netbird/state.sh backup "$directory"'
