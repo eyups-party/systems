@@ -18,3 +18,9 @@ creation_rules:
       - age:
           - *misty
           - *thinky
+
+  - path_regex: ^secrets/konata\.yaml$
+    key_groups:
+      - age:
+          - *misty
+          - *konata
