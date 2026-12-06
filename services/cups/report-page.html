@@ -13,16 +13,29 @@
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-labelledby="title description">
   <title id="title">Printer maintenance pattern</title>
-  <desc id="description">Four thin-line grids in cyan, magenta, yellow, and black, from left to right.</desc>
+  <desc id="description">Four filled blocks in cyan, magenta, yellow, and black, each shading from full strength to a lighter tint.</desc>
   <defs>
-    <path id="grid" d="M0 0h28 M0 3h28 M0 6h28 M0 9h28 M0 12h28 M0 0v12 M14 0v12 M28 0v12"/>
+    <linearGradient id="cyan">
+      <stop offset="0" stop-color="#00ffff"/>
+      <stop offset="1" stop-color="#4dffff"/>
+    </linearGradient>
+    <linearGradient id="magenta">
+      <stop offset="0" stop-color="#ff00ff"/>
+      <stop offset="1" stop-color="#ff4dff"/>
+    </linearGradient>
+    <linearGradient id="yellow">
+      <stop offset="0" stop-color="#ffff00"/>
+      <stop offset="1" stop-color="#ffff4d"/>
+    </linearGradient>
+    <linearGradient id="black">
+      <stop offset="0" stop-color="#000000"/>
+      <stop offset="1" stop-color="#4d4d4d"/>
+    </linearGradient>
   </defs>
-  <g fill="none" stroke-width="0.25">
-    <use href="#grid" x="35" y="28" stroke="#00ffff"/>
-    <use href="#grid" x="72" y="28" stroke="#ff00ff"/>
-    <use href="#grid" x="109" y="28" stroke="#ffff00"/>
-    <use href="#grid" x="146" y="28" stroke="#000000"/>
-  </g>
+  <rect x="35" y="28" width="28" height="8" fill="url(#cyan)"/>
+  <rect x="72" y="28" width="28" height="8" fill="url(#magenta)"/>
+  <rect x="109" y="28" width="28" height="8" fill="url(#yellow)"/>
+  <rect x="146" y="28" width="28" height="8" fill="url(#black)"/>
 </svg>
 </body>
 </html>
