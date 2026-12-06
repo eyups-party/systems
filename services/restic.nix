@@ -5,12 +5,14 @@ let
 in
 {
   sops.secrets = {
+    "restic/repository" = { };
     "restic/password" = { };
     "restic/environment" = { };
   };
 
   services.restic.backups = {
     b2 = {
+      repositoryFile = config.sops.secrets."restic/repository".path;
       passwordFile = config.sops.secrets."restic/password".path;
       environmentFile = config.sops.secrets."restic/environment".path;
       timerConfig = {
@@ -23,7 +25,7 @@ in
 
     # Reads a random 40 GiB sample of the stored data every month.
     b2-verify = {
-      inherit (b2) repository passwordFile environmentFile;
+      inherit (b2) repositoryFile passwordFile environmentFile;
       timerConfig = {
         OnCalendar = "*-*-15 13:00";
         Persistent = true;

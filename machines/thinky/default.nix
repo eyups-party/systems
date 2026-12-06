@@ -17,8 +17,5 @@
 
   networking.hostName = "thinky";
 
-  services.restic.backups.b2.repository =
-    "s3:https://s3.eu-central-003.backblazeb2.com/eyups-backups/thinky";
-
   system.stateVersion = "26.05";
 }
