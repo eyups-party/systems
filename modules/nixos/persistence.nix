@@ -19,7 +19,6 @@
       directories = [
         ".local/share"
         ".local/state"
-        ".config/sops"
         {
           directory = ".ssh";
           mode = "0700";
