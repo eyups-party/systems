@@ -21,6 +21,7 @@ in
     "nextcloud/smtp-password" = { };
     "nextcloud/smtp-from-address" = { };
     "nextcloud/smtp-from-domain" = { };
+    "nextcloud/oidc-client-id" = { };
     "nextcloud/oidc-client-secret" = { };
     "nextcloud/openrouter-api-key" = { };
   };
@@ -130,13 +131,14 @@ in
           Type = "oneshot";
           inherit (occService) User;
           LoadCredential = occService.LoadCredential ++ [
+            "oidc-client-id:${config.sops.secrets."nextcloud/oidc-client-id".path}"
             "oidc-client-secret:${config.sops.secrets."nextcloud/oidc-client-secret".path}"
             "openrouter-api-key:${config.sops.secrets."nextcloud/openrouter-api-key".path}"
           ];
         };
         script = ''
           ${occ} user_oidc:provider PocketID \
-            --clientid=5d4d89a7-d83b-4c7e-ba40-ec6745c2665c \
+            --clientid="$(< "$CREDENTIALS_DIRECTORY/oidc-client-id")" \
             --clientsecret-file="$CREDENTIALS_DIRECTORY/oidc-client-secret" \
             --discoveryuri=https://id.${vars.domains.personal}/.well-known/openid-configuration
           # Pocket ID is the only way in, so the login page goes straight to it.
