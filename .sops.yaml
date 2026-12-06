@@ -12,3 +12,9 @@ creation_rules:
           - *thinky
           - *konata
           - *chery
+
+  - path_regex: ^secrets/thinky\.yaml$
+    key_groups:
+      - age:
+          - *misty
+          - *thinky

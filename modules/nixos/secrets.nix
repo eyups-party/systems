@@ -9,6 +9,7 @@
   imports = [ inputs.sops-nix.nixosModules.sops ];
 
   sops = {
+    defaultSopsFile = ../../secrets/${config.networking.hostName}.yaml;
     age.keyFile = "/nix/persist/etc/sops/age/keys.txt";
     age.sshKeyPaths = [ ];
     gnupg.sshKeyPaths = [ ];
