@@ -8,6 +8,8 @@ let
       "compress=zstd:1"
       "nofail"
       "x-systemd.device-timeout=10s"
+      # nofail drops the ordering before local-fs.target; tmpfiles rules must still reach the mounted volume.
+      "x-systemd.before=systemd-tmpfiles-setup.service"
     ];
   };
 in
