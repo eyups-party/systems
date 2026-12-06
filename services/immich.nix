@@ -1,0 +1,54 @@
+{ config, vars, ... }:
+
+let
+  renderDevice = "/dev/dri/renderD128";
+in
+{
+  sops.secrets."immich/oauth-client-secret" = { };
+
+  services.immich = {
+    enable = true;
+    mediaLocation = "/storage/immich";
+    accelerationDevices = [ renderDevice ];
+    settings = {
+      server.externalDomain = "https://photos.${vars.domains.lab}";
+
+      ffmpeg = {
+        accel = "vaapi";
+        accelDecode = true;
+        preferredHwDevice = renderDevice;
+      };
+
+      oauth = {
+        enabled = true;
+        issuerUrl = "https://id.${vars.domains.personal}";
+        clientId = "0b3c6a06-309f-4e8f-b3a0-3fde19c368d9";
+        clientSecret._secret = config.sops.secrets."immich/oauth-client-secret".path;
+        scope = "openid email profile";
+        buttonText = "Login with Pocket ID";
+        autoRegister = false;
+        mobileOverrideEnabled = false;
+      };
+
+      passwordLogin.enabled = false;
+    };
+  };
+
+  systemd.services.immich-server.unitConfig.RequiresMountsFor = "/storage/immich";
+
+  # Thumbnails and transcodes are regenerated from the originals and stay out of the backup.
+  services.restic.backups.b2.paths = [
+    "/storage/immich/backups"
+    "/storage/immich/library"
+    "/storage/immich/profile"
+    "/storage/immich/upload"
+  ];
+
+  environment.persistence."/nix/persist".directories = [
+    {
+      directory = "/var/cache/immich";
+      user = "immich";
+      group = "immich";
+    }
+  ];
+}
