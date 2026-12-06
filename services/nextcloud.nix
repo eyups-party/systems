@@ -98,6 +98,14 @@ in
       };
     };
 
+    # Traefik terminates TLS; nginx only serves Nextcloud on loopback.
+    nginx.virtualHosts.${hostName}.listen = [
+      {
+        addr = "127.0.0.1";
+        port = 8081;
+      }
+    ];
+
     restic.backups.b2 = {
       paths = [ dataDir ];
       # Unfinished chunked uploads; Nextcloud discards them after a day.
@@ -117,6 +125,15 @@ in
         unitConfig.RequiresMountsFor = dataDir;
       })
     // {
+      nextcloud-notify_push_setup = {
+        after = [
+          "nginx.service"
+          "traefik.service"
+        ];
+        # Initial DNS-01 issuance can take longer than the setup unit's start-limit window.
+        serviceConfig.RestartSec = lib.mkForce "30s";
+      };
+
       nextcloud-app-settings = {
         description = "Nextcloud app settings kept in its database";
         wantedBy = [ "multi-user.target" ];
