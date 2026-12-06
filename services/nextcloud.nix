@@ -128,8 +128,9 @@ in
       nextcloud-app-settings = {
         description = "Nextcloud app settings kept in its database";
         wantedBy = [ "multi-user.target" ];
-        requires = [ "nextcloud-setup.service" ];
+        # Ordered only: requiring the setup oneshot would run it again whenever this unit or the worker starts.
         after = [ "nextcloud-setup.service" ];
+        unitConfig.RequiresMountsFor = dataDir;
         serviceConfig = {
           Type = "oneshot";
           # Stays active, so only a changed unit or secret runs it again.
@@ -160,14 +161,16 @@ in
       nextcloud-ai-worker = {
         description = "Nextcloud AI task worker";
         wantedBy = [ "multi-user.target" ];
-        requires = [ "nextcloud-setup.service" ];
-        after = [ "nextcloud-setup.service" ];
+        requires = [ "nextcloud-app-settings.service" ];
+        after = [ "nextcloud-app-settings.service" ];
         serviceConfig = {
           inherit (occService) User LoadCredential;
           # Runs Assistant requests as they arrive instead of on the next cron pass,
           # and exits on this interval to pick up changed settings.
           ExecStart = "${occ} taskprocessing:worker --timeout=300";
           Restart = "always";
+          # Slower than the start limit can count, so a failing worker retries at this pace instead of spinning.
+          RestartSec = 10;
         };
       };
     };
