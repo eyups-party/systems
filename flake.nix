@@ -46,8 +46,10 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              jq
               just
               opentofu
+              rclone
               sops
             ];
           };
