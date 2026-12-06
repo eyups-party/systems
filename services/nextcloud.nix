@@ -10,11 +10,15 @@
 let
   hostName = "cloud.${vars.domains.lab}";
   dataDir = "/storage/nextcloud";
+  occ = lib.getExe config.services.nextcloud.occ;
+  # Units calling occ run as Nextcloud does and load the credentials its configuration reads.
+  occService = config.systemd.services.nextcloud-cron.serviceConfig;
 in
 {
   sops.secrets = {
     "nextcloud/smtp-host" = { };
     "nextcloud/smtp-password" = { };
+    "nextcloud/oidc-client-secret" = { };
   };
 
   services = {
@@ -45,6 +49,7 @@ in
           mail
           notes
           tasks
+          user_oidc
           ;
       };
 
@@ -100,5 +105,28 @@ in
       ]
       (_: {
         unitConfig.RequiresMountsFor = dataDir;
-      });
+      })
+    // {
+      nextcloud-app-settings = {
+        description = "Nextcloud app settings kept in its database";
+        wantedBy = [ "multi-user.target" ];
+        requires = [ "nextcloud-setup.service" ];
+        after = [ "nextcloud-setup.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          inherit (occService) User;
+          LoadCredential = occService.LoadCredential ++ [
+            "oidc-client-secret:${config.sops.secrets."nextcloud/oidc-client-secret".path}"
+          ];
+        };
+        script = ''
+          ${occ} user_oidc:provider PocketID \
+            --clientid=5d4d89a7-d83b-4c7e-ba40-ec6745c2665c \
+            --clientsecret-file="$CREDENTIALS_DIRECTORY/oidc-client-secret" \
+            --discoveryuri=https://id.${vars.domains.personal}/.well-known/openid-configuration
+          # Pocket ID is the only way in, so the login page goes straight to it.
+          ${occ} config:app:set user_oidc allow_multiple_user_backends --value=0
+        '';
+      };
+    };
 }
