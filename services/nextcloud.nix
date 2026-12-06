@@ -1,5 +1,6 @@
 {
   lib,
+  options,
   pkgs,
   vars,
   ...
@@ -35,6 +36,14 @@ in
         default_phone_region = "TR";
         # UTC: heavy background jobs run from 23:00 to 03:00 local time, before snapshots and backups.
         maintenance_window_start = 20;
+
+        preview_ffmpeg_path = lib.getExe pkgs.ffmpeg-headless;
+        enabledPreviewProviders =
+          (options.services.nextcloud.settings.type.getSubOptions [ ]).enabledPreviewProviders.default
+          ++ [
+            "OC\\Preview\\HEIC"
+            "OC\\Preview\\Movie"
+          ];
       };
     };
 
