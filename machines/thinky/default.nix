@@ -9,6 +9,7 @@
     ../../modules/nixos/secrets.nix
 
     ../../services/btrbk.nix
+    ../../services/cups.nix
     ../../services/immich.nix
     ../../services/nextcloud.nix
     ../../services/postgresql.nix
