@@ -25,6 +25,7 @@
   hardware = {
     enableRedistributableFirmware = true;
     cpu.amd.updateMicrocode = true;
+    graphics.enable = true;
   };
 
   zramSwap.enable = true;
