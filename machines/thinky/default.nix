@@ -10,6 +10,7 @@
 
     ../../services/btrbk.nix
     ../../services/immich.nix
+    ../../services/nextcloud.nix
     ../../services/postgresql.nix
     ../../services/restic.nix
   ];

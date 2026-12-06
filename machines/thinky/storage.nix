@@ -47,6 +47,7 @@ in
 
     "/storage/general" = subvolume "@general";
     "/storage/immich" = subvolume "@immich";
+    "/storage/nextcloud" = subvolume "@nextcloud";
     "/storage/snapshots" = subvolume "@snapshots";
   };
 
