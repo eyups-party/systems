@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   options,
   pkgs,
@@ -11,6 +12,11 @@ let
   dataDir = "/storage/nextcloud";
 in
 {
+  sops.secrets = {
+    "nextcloud/smtp-host" = { };
+    "nextcloud/smtp-password" = { };
+  };
+
   services = {
     nextcloud = {
       enable = true;
@@ -32,10 +38,22 @@ in
         bendDomainToLocalhost = true;
       };
 
+      secrets = {
+        mail_smtphost = config.sops.secrets."nextcloud/smtp-host".path;
+        mail_smtppassword = config.sops.secrets."nextcloud/smtp-password".path;
+      };
+
       settings = {
         default_phone_region = "TR";
         # UTC: heavy background jobs run from 23:00 to 03:00 local time, before snapshots and backups.
         maintenance_window_start = 20;
+
+        mail_smtpport = 465;
+        mail_smtpsecure = "ssl";
+        mail_smtpauth = true;
+        mail_smtpname = "ops@${vars.domains.personal}";
+        mail_from_address = "ops";
+        mail_domain = vars.domains.personal;
 
         preview_ffmpeg_path = lib.getExe pkgs.ffmpeg-headless;
         enabledPreviewProviders =
