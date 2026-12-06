@@ -12,6 +12,20 @@
 *.agekey
 /secrets/decrypted/
 
+# OpenTofu runtime artifacts
+.terraform/
+*.tfstate*
+*.tfplan*
+*.tfvars
+*.tfvars.*
+*.tfbackend
+crash.log
+crash.*.log
+.terraformrc
+.tofurc
+terraform.rc
+tofu.rc
+
 # Editors
 .idea/
 .vscode/

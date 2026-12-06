@@ -10,3 +10,18 @@ check: lint
 
 build host:
     nix build .#nixosConfigurations.{{host}}.config.system.build.toplevel
+
+tofu-check:
+    tofu fmt -check -diff -recursive tofu
+    tofu -chdir=tofu/netbird init -backend=false -input=false -lockfile=readonly
+    tofu -chdir=tofu/netbird validate
+
+tofu-init:
+    sops exec-env secrets/tofu.yaml 'tofu -chdir=tofu/netbird init -input=false -lockfile=readonly'
+
+tofu-plan:
+    sops exec-env secrets/tofu.yaml 'tofu -chdir=tofu/netbird plan -input=false -lock=true -out=netbird.tfplan'
+
+[confirm("Apply the reviewed NetBird plan?")]
+tofu-apply:
+    sops exec-env secrets/tofu.yaml 'tofu -chdir=tofu/netbird apply -input=false -lock=true netbird.tfplan'

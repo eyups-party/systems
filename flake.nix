@@ -21,6 +21,10 @@
     let
       inherit (nixpkgs) lib;
       vars = import ./vars.nix;
+      systems = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
 
       mkHost =
         name:
@@ -32,8 +36,22 @@
     {
       nixosConfigurations = lib.genAttrs [ "thinky" ] mkHost;
 
-      formatter = lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (
-        system: nixpkgs.legacyPackages.${system}.nixfmt-tree
+      formatter = lib.genAttrs systems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
+
+      devShells = lib.genAttrs systems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              just
+              opentofu
+              sops
+            ];
+          };
+        }
       );
     };
 }

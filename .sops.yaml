@@ -3,6 +3,7 @@ keys:
   - &thinky age1lz9v2hwu676yys0heddtcz7u4ml6ck2drtjugqaced49wpdwv4qqe5nq8p
   - &konata age1uh0twk0sdgjnn2gzc6yglftk26670e4mjkg3j20v22n522z0tvqqw446uk
   - &chery age1h3cnz0e580hnaynmc7sl9h0v6jse86ffnwmh2ucxmqaz5ku03gwsufu0jn
+  - &offline-recovery age1frhhkaq9ymmf27n6yefmpj0e7xmql4t4ezvvh0tsqsl7t3jx6uyqqdvu4s
 
 creation_rules:
   - path_regex: ^secrets/common\.yaml$
@@ -24,3 +25,9 @@ creation_rules:
       - age:
           - *misty
           - *konata
+
+  - path_regex: ^secrets/tofu\.yaml$
+    key_groups:
+      - age:
+          - *misty
+          - *offline-recovery
