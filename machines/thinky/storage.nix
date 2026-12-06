@@ -73,5 +73,7 @@ in
     };
 
     fstrim.enable = true;
+
+    restic.backups.b2.paths = [ "/storage/general" ];
   };
 }
