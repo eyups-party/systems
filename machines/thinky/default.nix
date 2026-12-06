@@ -14,6 +14,7 @@
     ../../services/nextcloud.nix
     ../../services/postgresql.nix
     ../../services/restic.nix
+    ../../services/traefik.nix
   ];
 
   networking.hostName = "thinky";

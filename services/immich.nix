@@ -12,6 +12,7 @@ in
 
   services.immich = {
     enable = true;
+    host = "127.0.0.1";
     mediaLocation = "/storage/immich";
     accelerationDevices = [ renderDevice ];
     settings = {

@@ -14,6 +14,12 @@ in
     nftables.enable = true;
   };
 
+  # Loopback is already trusted by the NixOS firewall; split DNS clients use LAN IPv4.
+  networking.firewall.extraInputRules = ''
+    iifname "${lan.matchConfig.Name}" ip saddr 10.0.0.0/24 tcp dport { 80, 443 } accept
+    iifname "${lan.matchConfig.Name}" ip saddr 10.0.0.0/24 udp dport 443 accept
+  '';
+
   systemd.network.networks."10-lan" = lan // {
     # The router answers only for the local domain; everything else goes to the global resolvers.
     dns = [ "10.0.0.1" ];

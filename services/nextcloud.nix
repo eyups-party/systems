@@ -98,14 +98,6 @@ in
       };
     };
 
-    # Traefik terminates TLS; nginx only serves PHP on loopback.
-    nginx.virtualHosts.${hostName}.listen = [
-      {
-        addr = "127.0.0.1";
-        port = 8081;
-      }
-    ];
-
     restic.backups.b2 = {
       paths = [ dataDir ];
       # Unfinished chunked uploads; Nextcloud discards them after a day.
