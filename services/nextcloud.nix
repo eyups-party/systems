@@ -24,8 +24,14 @@ in
       database.createLocally = true;
       config.dbtype = "pgsql";
 
+      notify_push = {
+        enable = true;
+        # Reaches Nextcloud through the local Traefik and trusts loopback as a proxy,
+        # so requests keep their client address.
+        bendDomainToLocalhost = true;
+      };
+
       settings = {
-        trusted_proxies = [ "127.0.0.1" ];
         default_phone_region = "TR";
         # UTC: heavy background jobs run from 23:00 to 03:00 local time, before snapshots and backups.
         maintenance_window_start = 20;
