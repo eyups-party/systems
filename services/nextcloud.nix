@@ -17,7 +17,10 @@ in
 {
   sops.secrets = {
     "nextcloud/smtp-host" = { };
+    "nextcloud/smtp-username" = { };
     "nextcloud/smtp-password" = { };
+    "nextcloud/smtp-from-address" = { };
+    "nextcloud/smtp-from-domain" = { };
     "nextcloud/oidc-client-secret" = { };
     "nextcloud/openrouter-api-key" = { };
   };
@@ -66,7 +69,10 @@ in
 
       secrets = {
         mail_smtphost = config.sops.secrets."nextcloud/smtp-host".path;
+        mail_smtpname = config.sops.secrets."nextcloud/smtp-username".path;
         mail_smtppassword = config.sops.secrets."nextcloud/smtp-password".path;
+        mail_from_address = config.sops.secrets."nextcloud/smtp-from-address".path;
+        mail_domain = config.sops.secrets."nextcloud/smtp-from-domain".path;
       };
 
       settings = {
@@ -77,9 +83,6 @@ in
         mail_smtpport = 465;
         mail_smtpsecure = "ssl";
         mail_smtpauth = true;
-        mail_smtpname = "ops@${vars.domains.personal}";
-        mail_from_address = "ops";
-        mail_domain = vars.domains.personal;
 
         preview_ffmpeg_path = lib.getExe pkgs.ffmpeg-headless;
         enabledPreviewProviders =
