@@ -148,12 +148,13 @@ in
             --clientsecret-file="$CREDENTIALS_DIRECTORY/oidc-client-secret" \
             --discoveryuri=https://id.${vars.domains.personal}/.well-known/openid-configuration
           # Pocket ID is the only way in, so the login page goes straight to it.
-          ${occ} config:app:set user_oidc allow_multiple_user_backends --value=0
+          ${occ} config:app:set user_oidc allow_multiple_user_backends --type=string --value=0
 
-          ${occ} config:app:set integration_openai url --value=https://openrouter.ai/api/v1
-          ${occ} config:app:set integration_openai api_key --lazy --sensitive \
+          ${occ} config:app:set integration_openai url --type=string \
+            --value=https://openrouter.ai/api/v1
+          ${occ} config:app:set integration_openai api_key --type=string --lazy --sensitive \
             --value="$(< "$CREDENTIALS_DIRECTORY/openrouter-api-key")"
-          ${occ} config:app:set integration_openai default_completion_model_id --lazy \
+          ${occ} config:app:set integration_openai default_completion_model_id --type=string --lazy \
             --value=openai/gpt-6-luna
         '';
       };
