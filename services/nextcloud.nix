@@ -16,14 +16,17 @@ let
 in
 {
   sops.secrets = {
-    "nextcloud/smtp-host" = { };
-    "nextcloud/smtp-username" = { };
-    "nextcloud/smtp-password" = { };
-    "nextcloud/smtp-from-address" = { };
-    "nextcloud/smtp-from-domain" = { };
-    "nextcloud/oidc-client-id" = { };
-    "nextcloud/oidc-client-secret" = { };
-    "nextcloud/openrouter-api-key" = { };
+    # PHP-FPM copies its credentials when it starts.
+    "nextcloud/smtp-host".restartUnits = [ "phpfpm-nextcloud.service" ];
+    "nextcloud/smtp-username".restartUnits = [ "phpfpm-nextcloud.service" ];
+    "nextcloud/smtp-password".restartUnits = [ "phpfpm-nextcloud.service" ];
+    "nextcloud/smtp-from-address".restartUnits = [ "phpfpm-nextcloud.service" ];
+    "nextcloud/smtp-from-domain".restartUnits = [ "phpfpm-nextcloud.service" ];
+
+    # These reach Nextcloud only when the settings unit writes them into its database.
+    "nextcloud/oidc-client-id".restartUnits = [ "nextcloud-app-settings.service" ];
+    "nextcloud/oidc-client-secret".restartUnits = [ "nextcloud-app-settings.service" ];
+    "nextcloud/openrouter-api-key".restartUnits = [ "nextcloud-app-settings.service" ];
   };
 
   services = {
@@ -129,6 +132,8 @@ in
         after = [ "nextcloud-setup.service" ];
         serviceConfig = {
           Type = "oneshot";
+          # Stays active, so only a changed unit or secret runs it again.
+          RemainAfterExit = true;
           inherit (occService) User;
           LoadCredential = occService.LoadCredential ++ [
             "oidc-client-id:${config.sops.secrets."nextcloud/oidc-client-id".path}"
