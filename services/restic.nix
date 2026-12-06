@@ -18,12 +18,6 @@ in
         RandomizedDelaySec = "1h";
         Persistent = true;
       };
-      pruneOpts = [
-        "--keep-daily 7"
-        "--keep-weekly 4"
-        "--keep-monthly 12"
-        "--group-by host"
-      ];
       checkOpts = [ "--with-cache" ];
     };
 
