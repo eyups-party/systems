@@ -4,9 +4,10 @@ let
   renderDevice = "/dev/dri/renderD128";
 in
 {
+  # Immich reads these into its configuration when the server starts.
   sops.secrets = {
-    "immich/oauth-client-id" = { };
-    "immich/oauth-client-secret" = { };
+    "immich/oauth-client-id".restartUnits = [ "immich-server.service" ];
+    "immich/oauth-client-secret".restartUnits = [ "immich-server.service" ];
   };
 
   services.immich = {
