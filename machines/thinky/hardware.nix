@@ -28,5 +28,7 @@
     graphics.enable = true;
   };
 
+  services.fwupd.enable = true;
+
   zramSwap.enable = true;
 }
