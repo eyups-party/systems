@@ -4,7 +4,10 @@ let
   renderDevice = "/dev/dri/renderD128";
 in
 {
-  sops.secrets."immich/oauth-client-secret" = { };
+  sops.secrets = {
+    "immich/oauth-client-id" = { };
+    "immich/oauth-client-secret" = { };
+  };
 
   services.immich = {
     enable = true;
@@ -22,7 +25,7 @@ in
       oauth = {
         enabled = true;
         issuerUrl = "https://id.${vars.domains.personal}";
-        clientId = "0b3c6a06-309f-4e8f-b3a0-3fde19c368d9";
+        clientId._secret = config.sops.secrets."immich/oauth-client-id".path;
         clientSecret._secret = config.sops.secrets."immich/oauth-client-secret".path;
         scope = "openid email profile";
         buttonText = "Login with Pocket ID";
