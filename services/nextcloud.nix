@@ -38,6 +38,16 @@ in
         bendDomainToLocalhost = true;
       };
 
+      extraApps = {
+        inherit (config.services.nextcloud.package.packages.apps)
+          calendar
+          contacts
+          mail
+          notes
+          tasks
+          ;
+      };
+
       secrets = {
         mail_smtphost = config.sops.secrets."nextcloud/smtp-host".path;
         mail_smtppassword = config.sops.secrets."nextcloud/smtp-password".path;
