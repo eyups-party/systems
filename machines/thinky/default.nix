@@ -9,6 +9,7 @@
     ../../modules/nixos/secrets.nix
 
     ../../services/btrbk.nix
+    ../../services/postgresql.nix
     ../../services/restic.nix
   ];
 
