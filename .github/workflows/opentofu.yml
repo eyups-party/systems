@@ -1,6 +1,20 @@
 name: OpenTofu
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - .github/workflows/opentofu.yml
+      - flake.nix
+      - flake.lock
+      - justfile
+      - tofu/**
+  pull_request:
+    paths:
+      - .github/workflows/opentofu.yml
+      - flake.nix
+      - flake.lock
+      - justfile
+      - tofu/**
 
 permissions:
   contents: read
