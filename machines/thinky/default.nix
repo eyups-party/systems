@@ -1,6 +1,7 @@
 {
   imports = [
     ./hardware.nix
+    ./networking.nix
     ./storage.nix
 
     ../../modules/nixos/base.nix
