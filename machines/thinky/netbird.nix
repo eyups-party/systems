@@ -6,6 +6,8 @@ in
 {
   imports = [ ../../services/netbird-cloud.nix ];
 
+  services.netbird.clients.v2.environment.NB_NFTABLES_TABLE = "netbird-v2";
+
   networking.firewall.interfaces.${client.interface} = {
     allowedTCPPorts = [
       22

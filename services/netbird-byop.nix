@@ -50,8 +50,7 @@ in
         NB_PROXY_CERTIFICATE_DIRECTORY = "${stateDir}/certs";
         NB_PROXY_ACME_CERTIFICATES = "true";
         NB_PROXY_HEALTH_ADDRESS = "127.0.0.1:18080";
-        # HTTP/HTTPS pilot only: do not create L4 mappings. This flag only disables custom port selection.
-        # L4 mappings can still create wildcard listeners. Check V1's TCP 443 bind before enabling BYOP.
+        # Disabling custom port selection does not prevent L4 mappings or wildcard listeners.
         NB_PROXY_SUPPORTS_CUSTOM_PORTS = "false";
         NB_PROXY_REQUIRE_SUBDOMAIN = "true";
         NB_PROXY_GEO_DATA_DIR = "";
