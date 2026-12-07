@@ -45,12 +45,13 @@ in
 
       environment = {
         HOME = stateDir;
-        NB_PROXY_MANAGEMENT_ADDRESS = "https://api.netbird.io:443";
         NB_PROXY_DOMAIN = cfg.domain;
         NB_PROXY_ADDRESS = "${cfg.listenIP}:443";
         NB_PROXY_CERTIFICATE_DIRECTORY = "${stateDir}/certs";
         NB_PROXY_ACME_CERTIFICATES = "true";
         NB_PROXY_HEALTH_ADDRESS = "127.0.0.1:18080";
+        # HTTP/HTTPS pilot only: do not create L4 mappings. This flag only disables custom port selection.
+        # L4 mappings can still create wildcard listeners. Check V1's TCP 443 bind before enabling BYOP.
         NB_PROXY_SUPPORTS_CUSTOM_PORTS = "false";
         NB_PROXY_REQUIRE_SUBDOMAIN = "true";
         NB_PROXY_GEO_DATA_DIR = "";
@@ -69,10 +70,8 @@ in
         LoadCredential = "proxy-token:${cfg.tokenFile}";
         AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
         CapabilityBoundingSet = [ "CAP_NET_BIND_SERVICE" ];
-        ProtectSystem = "strict";
         ProtectHome = true;
         PrivateTmp = true;
-        NoNewPrivileges = true;
         Restart = "on-failure";
         RestartSec = "5s";
       };

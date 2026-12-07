@@ -22,6 +22,4 @@ in
       mode = "0700";
     }
   ];
-
-  systemd.services.${client.service.name}.unitConfig.RequiresMountsFor = client.dir.state;
 }
