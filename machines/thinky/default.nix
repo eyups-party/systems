@@ -1,6 +1,7 @@
 {
   imports = [
     ./hardware.nix
+    ./netbird.nix
     ./networking.nix
     ./storage.nix
 
