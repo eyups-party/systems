@@ -46,6 +46,8 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              docker-client
+              docker-compose
               jq
               just
               opentofu

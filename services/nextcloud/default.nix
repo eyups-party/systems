@@ -15,6 +15,8 @@ let
   occService = config.systemd.services.nextcloud-cron.serviceConfig;
 in
 {
+  imports = [ ./context-agent.nix ];
+
   sops.secrets = {
     # PHP-FPM copies its credentials when it starts.
     "nextcloud/smtp-host".restartUnits = [ "phpfpm-nextcloud.service" ];

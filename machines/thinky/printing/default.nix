@@ -13,7 +13,7 @@ let
   maintenancePage =
     pkgs.runCommand "printer-maintenance.pdf" { nativeBuildInputs = [ pkgs.librsvg ]; }
       ''
-        sed -n '/^<svg /,/^<\/svg>/p' ${./cups/report-page.html} |
+        sed -n '/^<svg /,/^<\/svg>/p' ${./report-page.html} |
           rsvg-convert --format=pdf --output="$out"
       '';
 in
