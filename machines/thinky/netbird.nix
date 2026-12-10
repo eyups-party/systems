@@ -4,7 +4,7 @@ let
   client = config.services.netbird.clients.v2;
 in
 {
-  imports = [ ./cloud.nix ];
+  imports = [ ../../services/netbird ];
 
   services.netbird.clients.v2.environment.NB_NFTABLES_TABLE = "netbird-v2";
 

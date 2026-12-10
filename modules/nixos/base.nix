@@ -9,6 +9,12 @@
     auto-optimise-store = true;
   };
 
+  # Collect unrooted paths without deleting system generations used for rollback.
+  nix.gc = {
+    automatic = true;
+    dates = "Sun *-*-* 02:00:00";
+  };
+
   time.timeZone = vars.timeZone;
 
   users.mutableUsers = false;
