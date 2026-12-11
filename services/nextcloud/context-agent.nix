@@ -14,25 +14,25 @@ let
   version = "2.12.0";
   state = "/var/lib/nextcloud-context-agent";
   secret = "nextcloud/context-agent-secret";
-  release = pkgs.fetchurl {
-    url = "https://github.com/nextcloud-releases/context_agent/releases/download/v${version}/context_agent-v${version}.tar.gz";
-    hash = "sha256-k/Ve20K11TY5BB3+RiSFlm4T8q/7wJuXyp6SNh6+euQ=";
+  secretPlaceholder = config.sops.placeholder.${secret};
+  manifest = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/nextcloud/context_agent/v${version}/appinfo/info.xml";
+    hash = "sha256-u14zSM6aeiJQ9NQ+5o3f7n4/8x7rM7pNDiEEFAsw6z0=";
   };
-  manifest =
-    pkgs.runCommand "context-agent-${version}-info.xml" { nativeBuildInputs = [ pkgs.gnutar ]; }
-      ''
-        tar -xOf ${release} context_agent/appinfo/info.xml > "$out"
-      '';
 in
 {
-  sops.secrets.${secret} = { };
-  sops.templates."nextcloud-context-agent.env".content = ''
-    APP_SECRET=${config.sops.placeholder.${secret}}
-  '';
+  sops = {
+    secrets.${secret} = { };
+    templates = {
+      "nextcloud-context-agent.env".content = "APP_SECRET=${secretPlaceholder}\n";
+      "nextcloud-context-agent.xml".file = pkgs.runCommand "context-agent-info.xml" { } ''
+        sed '/^<\/info>/i <port>${port}</port><secret>${secretPlaceholder}</secret>' ${manifest} > "$out"
+      '';
+    };
+  };
 
   virtualisation.oci-containers.containers.nextcloud-context-agent = {
     image = "ghcr.io/nextcloud/context_agent@sha256:5717cec60b83ed533c62b882e46dd09757073ade1ae0c091db757a6659eb1d81";
-    # No published ports or Docker socket in Nextcloud; both endpoints use loopback.
     networks = [ "host" ];
     user = "65534:65534";
     environment = {
@@ -44,7 +44,6 @@ in
       APP_PERSISTENT_STORAGE = "/state";
       XDG_CACHE_HOME = "/tmp";
       NEXTCLOUD_URL = url;
-      PYTHONDONTWRITEBYTECODE = "1";
     };
     environmentFiles = [ config.sops.templates."nextcloud-context-agent.env".path ];
     volumes = [ "${state}/data:/state" ];
@@ -87,7 +86,6 @@ in
           "traefik.service"
         ];
         unitConfig.RequiresMountsFor = state;
-        # The Agent reads its enabled state only once, during startup.
         serviceConfig.ExecStartPre = "${lib.getExe pkgs.curl} -fsS --retry 5 --retry-connrefused --retry-max-time 15 --max-time 3 --output /dev/null ${url}/status.php";
       };
 
@@ -96,7 +94,10 @@ in
         wantedBy = [ "multi-user.target" ];
         requires = [ "docker-nextcloud-context-agent.service" ];
         after = [ "docker-nextcloud-context-agent.service" ];
-        path = [ pkgs.curl ];
+        path = [
+          pkgs.curl
+          pkgs.jq
+        ];
         serviceConfig = {
           inherit (occService) User;
           Type = "oneshot";
@@ -104,10 +105,9 @@ in
           Restart = "on-failure";
           RestartSec = "30s";
           TimeoutStartSec = "3min";
-          UMask = "0077";
-          RuntimeDirectory = "nextcloud-context-agent-registration";
           LoadCredential = occService.LoadCredential ++ [
             "app-secret:${config.sops.secrets.${secret}.path}"
+            "info.xml:${config.sops.templates."nextcloud-context-agent.xml".path}"
           ];
         };
         script = ''
@@ -115,8 +115,6 @@ in
             http://127.0.0.1:${port}/heartbeat >/dev/null
           ${occ} app:enable app_api
           apps=$(${occ} app_api:app:list --no-ansi)
-          secret=$(< "$CREDENTIALS_DIRECTORY/app-secret")
-          [[ $secret =~ ^[0-9a-f]{64}$ ]]
           case "$apps" in
             *'context_agent (Nextcloud Context Agent): ${version} [enabled]'*) ;;
             *'context_agent (Nextcloud Context Agent): ${version} [disabled]'*)
@@ -134,24 +132,19 @@ in
               if ! grep -qw thinky-context-agent <<< "$daemons"; then
                 ${occ} app_api:daemon:register thinky-context-agent 'Nextcloud Context Agent' manual-install http 127.0.0.1 ${url}
               fi
-              info="$RUNTIME_DIRECTORY/info.xml"
-              trap 'rm -f -- "$info"' EXIT
-              { head -n -1 ${manifest}; printf '<port>${port}</port><secret>%s</secret>\n</info>\n' "$secret"; } > "$info"
-              if ! timeout 90 ${occ} app_api:app:register context_agent thinky-context-agent --info-xml "$info" --wait-finish; then
+              if ! timeout 90 ${occ} app_api:app:register context_agent thinky-context-agent --info-xml "$CREDENTIALS_DIRECTORY/info.xml" --wait-finish; then
                 # Only undo the failed first registration; never remove existing app data.
                 ${occ} app_api:app:unregister context_agent --silent --force
                 exit 1
               fi
               ;;
           esac
-          apps=$(${occ} app_api:app:list --no-ansi)
-          grep -Fxq 'context_agent (Nextcloud Context Agent): ${version} [enabled]' <<< "$apps"
-          # A healthy container and an enabled DB row do not prove the credentials match.
-          auth=$(printf ':%s' "$secret" | base64 -w0)
+          auth=$(printf ':%s' "$(< "$CREDENTIALS_DIRECTORY/app-secret")" | base64 -w0)
           printf 'AUTHORIZATION-APP-API: %s\n' "$auth" |
-            curl -fsS --max-time 5 --output /dev/null --header @- \
+            curl -fsS --max-time 5 --header @- \
               -H 'OCS-APIRequest: true' -H 'EX-APP-ID: context_agent' -H 'EX-APP-VERSION: 0' \
-              '${url}/ocs/v2.php/apps/app_api/ex-app/state?format=json'
+              '${url}/ocs/v2.php/apps/app_api/ex-app/state?format=json' |
+            jq -e '.ocs.data == 1' >/dev/null
         '';
       };
     };

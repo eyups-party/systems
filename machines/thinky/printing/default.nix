@@ -70,6 +70,7 @@ in
 
       printer-maintenance = {
         description = "Print the Canon maintenance pattern";
+        startAt = "Tue,Fri *-*-* 11:00:00";
         requires = [ "cups.service" ];
         after = [ "cups.service" ];
         path = [
@@ -130,15 +131,6 @@ in
           echo "Maintenance job $job timed out; cancelling it." >&2
           exit 1
         '';
-      };
-    };
-
-    timers.printer-maintenance = {
-      description = "Schedule Canon maintenance prints";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "Tue,Fri *-*-* 11:00:00";
-        Persistent = false;
       };
     };
   };
