@@ -12,6 +12,7 @@ let
   url = "https://${nextcloud.hostName}";
   port = "23001";
   version = "2.12.0";
+  persist = "/nix/persist";
   state = "/var/lib/nextcloud-context-agent";
   secret = "nextcloud/context-agent-secret";
   secretPlaceholder = config.sops.placeholder.${secret};
@@ -61,7 +62,7 @@ in
     ];
   };
 
-  environment.persistence."/nix/persist".directories = [
+  environment.persistence.${persist}.directories = [
     {
       directory = state;
       mode = "0700";
@@ -70,7 +71,8 @@ in
   services.restic.backups.b2.paths = [ state ];
 
   systemd = {
-    tmpfiles.settings.nextcloud-context-agent."${state}/data".d = {
+    # Set ownership on disk even before the bind mount exists during activation.
+    tmpfiles.settings.nextcloud-context-agent."${persist}${state}/data".d = {
       mode = "0700";
       user = "65534";
       group = "65534";
