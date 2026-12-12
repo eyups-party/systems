@@ -86,12 +86,15 @@ in
           "traefik.service"
         ];
         unitConfig.RequiresMountsFor = state;
-        serviceConfig.ExecStartPre = "${lib.getExe pkgs.curl} -fsS --retry 5 --retry-connrefused --retry-max-time 15 --max-time 3 --output /dev/null ${url}/status.php";
+        serviceConfig = {
+          ExecStartPre = "${lib.getExe pkgs.curl} -fsS --max-time 3 --output /dev/null ${url}/status.php";
+          RestartSec = "30s";
+        };
       };
 
       nextcloud-context-agent-registration = {
         description = "Reconcile Context Agent with Nextcloud AppAPI";
-        wantedBy = [ "multi-user.target" ];
+        wantedBy = [ "docker-nextcloud-context-agent.service" ];
         requires = [ "docker-nextcloud-context-agent.service" ];
         after = [ "docker-nextcloud-context-agent.service" ];
         path = [
