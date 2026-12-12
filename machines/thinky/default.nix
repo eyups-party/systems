@@ -14,6 +14,7 @@
     ../../services/docker.nix
     ../../services/immich.nix
     ../../services/nextcloud
+    ../../services/openbot.nix
     ../../services/postgresql.nix
     ../../services/restic.nix
     ../../services/traefik.nix
