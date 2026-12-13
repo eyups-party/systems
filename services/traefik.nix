@@ -47,8 +47,16 @@ in
       };
     };
 
+    # Distinct TLS options reject cross-host requests on shared connections.
+    dynamicConfigOptions.tls.options.gproxy.sniStrict = true;
     dynamicConfigOptions.http = {
       routers = {
+        gproxy = {
+          rule = "Host(`gproxy.${vars.domains.lab}`)";
+          service = "gproxy";
+          middlewares = [ "gproxy" ];
+          tls.options = "gproxy";
+        };
         immich = {
           rule = "Host(`photos.${vars.domains.lab}`)";
           service = "immich";
@@ -58,7 +66,13 @@ in
           service = "nextcloud";
         };
       };
+      # Use the socket peer, never forwarded headers or the whole NetBird subnet.
+      middlewares.gproxy.ipAllowList.sourceRange = [
+        "10.0.0.0/24"
+        "100.83.104.184/32" # Misty (personal)
+      ];
       services = {
+        gproxy.loadBalancer.servers = [ { url = "http://127.0.0.1:8787"; } ];
         immich.loadBalancer.servers = [ { url = "http://${immich.host}:${toString immich.port}"; } ];
         nextcloud.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
       };
