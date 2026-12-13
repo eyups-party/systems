@@ -22,6 +22,8 @@
     ../../services/traefik.nix
   ];
 
+  services.cliproxyapi.enable = true;
+
   networking.hostName = "thinky";
 
   system.stateVersion = "26.05";
