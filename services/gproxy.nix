@@ -33,10 +33,8 @@ in
   systemd.services.gproxy = {
     description = "GProxy local LLM gateway";
     wantedBy = [ "multi-user.target" ];
-    unitConfig.RequiresMountsFor = state;
     serviceConfig = {
       User = "gproxy";
-      Group = "gproxy";
       WorkingDirectory = state;
       UMask = "0077";
       Restart = "on-failure";
@@ -52,7 +50,7 @@ in
     };
     environment.GPROXY_UPDATE_CHECK_INTERVAL = "0";
     script = ''
-      set -eu
+      set -u
       ${pkgs.util-linux}/bin/mountpoint -q ${state}
       # Never substitute a new encryption key for an existing database.
       if ! test -e gproxy.db; then
@@ -71,7 +69,7 @@ in
       GPROXY_MASTER_KEY=$(<master.key)
       test "''${#GPROXY_MASTER_KEY}" = 64
       export GPROXY_MASTER_KEY
-      exec ${gproxy}/bin/gproxy serve --host 127.0.0.1 --port 8787 --data-dir ${state}
+      exec ${gproxy}/bin/gproxy serve --data-dir ${state}
     '';
   };
 }
