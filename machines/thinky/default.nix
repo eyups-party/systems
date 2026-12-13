@@ -12,6 +12,7 @@
 
     ../../services/btrbk.nix
     ../../services/docker.nix
+    ../../services/gproxy.nix
     ../../services/immich.nix
     ../../services/nextcloud
     ../../services/openbot.nix
