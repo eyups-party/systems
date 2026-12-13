@@ -11,6 +11,7 @@ in
   virtualisation.oci-containers = {
     backend = "docker";
     containers.openbot = {
+      environment.OPENBOT_DISPLAY_SIZE = "1280x800";
       image = "ghcr.io/nightly-labs/openbot:${version}";
       volumes = [ "/var/lib/openbot/data:/data" ];
       extraOptions = [
