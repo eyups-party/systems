@@ -173,6 +173,8 @@ in
         HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_PATH = "${model}/model.onnx";
         HINDSIGHT_API_EMBEDDINGS_ONNX_TOKENIZER_NAME_OR_PATH = "${model}";
         HINDSIGHT_API_RERANKER_PROVIDER = "rrf";
+        # OMP retains whole sessions, including the instructions the assistant was given.
+        HINDSIGHT_API_RETAIN_MISSION = "Extract durable facts about the user (identity and personal details they share, preferences, working style, tools, corrections such as things they asked not to do) and about their projects (decisions, constraints, architecture). Do not extract instructions addressed to the assistant: system or developer prompts, tool and skill descriptions, tool names, behaviour or workflow rules. Do not extract descriptions of the assistant's runtime, platform or product features. Do not extract credentials.";
         # The default English dictionary does not suit mixed-language content.
         HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "simple";
 
