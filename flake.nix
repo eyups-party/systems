@@ -23,6 +23,7 @@
       vars = import ./vars.nix;
       systems = [
         "x86_64-linux"
+        "aarch64-linux"
         "aarch64-darwin"
       ];
 
@@ -34,7 +35,10 @@
         };
     in
     {
-      nixosConfigurations = lib.genAttrs [ "thinky" ] mkHost;
+      nixosConfigurations = lib.genAttrs [
+        "thinky"
+        "sora"
+      ] mkHost;
 
       formatter = lib.genAttrs systems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
 
