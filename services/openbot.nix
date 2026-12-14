@@ -1,7 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, vars, ... }:
 
 let
-  version = "0.88.0";
+  version = "0.89.0";
+  gateway = "172.30.42.1";
+  address = "172.30.42.2";
   seccomp = pkgs.fetchurl {
     url = "https://raw.githubusercontent.com/nightly-labs/openbot/v${version}/docker/seccomp.json";
     hash = "sha256-ZlKJ5qHEEEX1UWbQsBmTySn3HfeOOjsmTzJSu44LPZ4=";
@@ -14,7 +16,10 @@ in
       environment.OPENBOT_DISPLAY_SIZE = "1280x800";
       image = "ghcr.io/nightly-labs/openbot:${version}";
       volumes = [ "/var/lib/openbot/data:/data" ];
+      networks = [ "openbot" ];
       extraOptions = [
+        "--ip=${address}"
+        "--add-host=cliproxy.${vars.domains.lab}:${gateway}"
         "--security-opt=seccomp=${seccomp}"
         "--security-opt=no-new-privileges:true"
         "--shm-size=1g"
@@ -22,6 +27,13 @@ in
       ];
     };
   };
+
+  networking.firewall.extraInputRules = ''
+    iifname "br-openbot" ip saddr ${address} ip daddr ${gateway} tcp dport 443 accept
+  '';
+  services.traefik.dynamicConfigOptions.http.middlewares.cliproxy-lan.ipAllowList.sourceRange = [
+    "${address}/32"
+  ];
 
   # Back up a stopped copy, not live databases. Keep the desktop offline only
   # during the local copy, rather than the upload to B2.
@@ -75,6 +87,12 @@ in
   ];
 
   systemd.services.docker-openbot = {
+    preStart = ''
+      if ! docker network inspect openbot >/dev/null 2>&1; then
+        docker network create --subnet=172.30.42.0/29 --gateway=${gateway} \
+          --opt=com.docker.network.bridge.name=br-openbot openbot
+      fi
+    '';
     unitConfig.RequiresMountsFor = "/var/lib/openbot/data";
     serviceConfig.TimeoutStopSec = 120;
   };

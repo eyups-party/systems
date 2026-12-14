@@ -6,6 +6,10 @@
 
 let
   inherit (config.services) immich nextcloud traefik;
+  lanAndMisty = [
+    "10.0.0.0/24"
+    "100.83.104.184/32" # Misty (personal)
+  ];
 in
 {
   sops.secrets."traefik/cloudflare-dns-token".restartUnits = [ "traefik.service" ];
@@ -48,8 +52,10 @@ in
     };
 
     # Distinct TLS options reject cross-host requests on shared connections.
-    dynamicConfigOptions.tls.options.gproxy.sniStrict = true;
-    dynamicConfigOptions.tls.options.cliproxy-lan.sniStrict = true;
+    dynamicConfigOptions.tls.options = {
+      gproxy.sniStrict = true;
+      cliproxy-lan.sniStrict = true;
+    };
     dynamicConfigOptions.http = {
       routers = {
         cliproxy-lan = {
@@ -75,11 +81,8 @@ in
         };
       };
       # Use the socket peer, never forwarded headers or the whole NetBird subnet.
-      middlewares.cliproxy-lan.ipAllowList.sourceRange = [ "10.0.0.0/24" ];
-      middlewares.gproxy.ipAllowList.sourceRange = [
-        "10.0.0.0/24"
-        "100.83.104.184/32" # Misty (personal)
-      ];
+      middlewares.cliproxy-lan.ipAllowList.sourceRange = lanAndMisty;
+      middlewares.gproxy.ipAllowList.sourceRange = lanAndMisty;
       services = {
         cliproxy-lan.loadBalancer.servers = [ { url = "http://127.0.0.1:8317"; } ];
         gproxy.loadBalancer.servers = [ { url = "http://127.0.0.1:8787"; } ];
