@@ -1,4 +1,9 @@
-{ pkgs, vars, ... }:
+{
+  config,
+  pkgs,
+  vars,
+  ...
+}:
 
 let
   version = "0.89.0";
@@ -8,6 +13,19 @@ let
     url = "https://raw.githubusercontent.com/nightly-labs/openbot/v${version}/docker/seccomp.json";
     hash = "sha256-ZlKJ5qHEEEX1UWbQsBmTySn3HfeOOjsmTzJSu44LPZ4=";
   };
+  # Reached with `ssh -F /run/omp-ssh/config thinky omp acp` as OpenBot's custom ACP agent.
+  sshConfig = pkgs.writeText "openbot-omp-ssh-config" ''
+    Host thinky
+      HostName ${gateway}
+      User omp
+      IdentityFile /run/omp-ssh/key
+      UserKnownHostsFile /run/omp-ssh/known_hosts
+      StrictHostKeyChecking yes
+      ServerAliveInterval 30
+  '';
+  knownHosts = pkgs.writeText "openbot-omp-known_hosts" ''
+    ${gateway} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIF7QryJ7Atmr2gcHxlUaY7DUYQOx5lqAwwI2hjQRjSF
+  '';
 in
 {
   virtualisation.oci-containers = {
@@ -15,7 +33,12 @@ in
     containers.openbot = {
       environment.OPENBOT_DISPLAY_SIZE = "1280x800";
       image = "ghcr.io/nightly-labs/openbot:${version}";
-      volumes = [ "/var/lib/openbot/data:/data" ];
+      volumes = [
+        "/var/lib/openbot/data:/data"
+        "${sshConfig}:/run/omp-ssh/config:ro"
+        "${knownHosts}:/run/omp-ssh/known_hosts:ro"
+        "${config.sops.secrets."openbot/omp-key".path}:/run/omp-ssh/key:ro"
+      ];
       networks = [ "openbot" ];
       extraOptions = [
         "--ip=${address}"
@@ -33,6 +56,16 @@ in
   '';
   services.traefik.dynamicConfigOptions.http.middlewares.cliproxy-lan.ipAllowList.sourceRange = [
     "${address}/32"
+  ];
+
+  # Readable by the container user, so any OpenBot agent can log in as omp; only from the container address.
+  sops.secrets."openbot/omp-key" = {
+    uid = 1000;
+    gid = 1000;
+    restartUnits = [ "docker-openbot.service" ];
+  };
+  users.users.omp.openssh.authorizedKeys.keys = [
+    "from=\"${address}\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC6PuYgCZtNhOwYPRmauDObeOn0Nala+JJsUiyMtEy4F openbot"
   ];
 
   # Back up a stopped copy, not live databases. Keep the desktop offline only
