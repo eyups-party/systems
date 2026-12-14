@@ -9,7 +9,6 @@ let
 in
 {
   networking = {
-    hosts."10.0.0.10" = [ "gproxy.${vars.domains.lab}" ];
     useNetworkd = true;
     useDHCP = false;
     nftables.enable = true;

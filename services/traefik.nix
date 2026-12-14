@@ -53,7 +53,6 @@ in
 
     # Distinct TLS options reject cross-host requests on shared connections.
     dynamicConfigOptions.tls.options = {
-      gproxy.sniStrict = true;
       cliproxy-lan.sniStrict = true;
     };
     dynamicConfigOptions.http = {
@@ -64,12 +63,6 @@ in
           service = "cliproxy-lan";
           middlewares = [ "cliproxy-lan" ];
           tls.options = "cliproxy-lan";
-        };
-        gproxy = {
-          rule = "Host(`gproxy.${vars.domains.lab}`)";
-          service = "gproxy";
-          middlewares = [ "gproxy" ];
-          tls.options = "gproxy";
         };
         immich = {
           rule = "Host(`photos.${vars.domains.lab}`)";
@@ -82,10 +75,8 @@ in
       };
       # Use the socket peer, never forwarded headers or the whole NetBird subnet.
       middlewares.cliproxy-lan.ipAllowList.sourceRange = lanAndMisty;
-      middlewares.gproxy.ipAllowList.sourceRange = lanAndMisty;
       services = {
         cliproxy-lan.loadBalancer.servers = [ { url = "http://127.0.0.1:8317"; } ];
-        gproxy.loadBalancer.servers = [ { url = "http://127.0.0.1:8787"; } ];
         immich.loadBalancer.servers = [ { url = "http://${immich.host}:${toString immich.port}"; } ];
         nextcloud.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
       };
