@@ -2,10 +2,12 @@
   config,
   lib,
   pkgs,
+  vars,
   ...
 }:
 
-# Hindsight memory API for OMP. Loopback only, no API key.
+# Hindsight memory API for OMP, loopback only without an API key, and its
+# control panel for the LAN and NetBird.
 
 let
   # The slim server lacks the in-process ONNX embedding dependencies.
@@ -71,24 +73,56 @@ let
     CREATE EXTENSION IF NOT EXISTS vector;
     ALTER EXTENSION vector UPDATE;
   '';
+
+  # Not in nixpkgs. Upstream's published tarball carries the prebuilt standalone server.
+  controlPlane = pkgs.stdenvNoCC.mkDerivation {
+    pname = "hindsight-control-plane";
+    inherit (hindsight) version;
+    src = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/@vectorize-io/hindsight-control-plane/-/hindsight-control-plane-${hindsight.version}.tgz";
+      hash = "sha512-m8hnjxHT6f/lxOP0p/vkvRVg6QWP+CP/59rjw4Sk6mRyNvEDlxrS7f7U/k4I9B/2M6VbXNGGZ9Uc28/x3OPfcQ==";
+    };
+    installPhase = "cp -r . $out";
+    dontFixup = true;
+  };
 in
 {
-  sops.templates."hindsight.env" = {
-    restartUnits = [ "hindsight.service" ];
-    content = "HINDSIGHT_API_LLM_API_KEY=${config.sops.placeholder."cliproxyapi/api-key"}";
+  sops = {
+    # The panel has no OIDC; its own login is a single access key.
+    secrets."hindsight/panel-access-key" = { };
+    templates = {
+      "hindsight.env" = {
+        restartUnits = [ "hindsight.service" ];
+        content = "HINDSIGHT_API_LLM_API_KEY=${config.sops.placeholder."cliproxyapi/api-key"}";
+      };
+      "hindsight-panel.env" = {
+        restartUnits = [ "hindsight-panel.service" ];
+        content = "HINDSIGHT_CP_ACCESS_KEY=${config.sops.placeholder."hindsight/panel-access-key"}";
+      };
+    };
   };
 
-  # Immich already adds pgvector; listing it twice builds a different package.
-  services.postgresql.extensions = lib.mkIf (!config.services.immich.enable) (ps: [ ps.pgvector ]);
+  services = {
+    # Immich already adds pgvector; listing it twice builds a different package.
+    postgresql.extensions = lib.mkIf (!config.services.immich.enable) (ps: [ ps.pgvector ]);
 
-  systemd.services.hindsight-db-setup = {
-    requires = [ "postgresql-setup.service" ];
-    after = [ "postgresql-setup.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      User = "postgres";
-      ExecStart = "${lib.getExe' config.services.postgresql.finalPackage "psql"} -v ON_ERROR_STOP=1 -f ${databaseSetup}";
+    # Traefik sees the socket peer, never forwarded headers.
+    traefik.dynamicConfigOptions = {
+      # Distinct TLS options reject cross-host requests on shared connections.
+      tls.options.hindsight.sniStrict = true;
+      http = {
+        routers.hindsight = {
+          rule = "Host(`hindsight.${vars.domains.lab}`)";
+          service = "hindsight";
+          middlewares = [ "hindsight" ];
+          tls.options = "hindsight";
+        };
+        middlewares.hindsight.ipAllowList.sourceRange = [
+          "10.0.0.0/24"
+          "100.83.0.0/16" # NetBird
+        ];
+        services.hindsight.loadBalancer.servers = [ { url = "http://127.0.0.1:9999"; } ];
+      };
     };
   };
 
@@ -101,56 +135,87 @@ in
     };
   };
 
-  systemd.services.hindsight = {
-    wantedBy = [ "multi-user.target" ];
-    requires = [ "hindsight-db-setup.service" ];
-    wants = [ "cliproxyapi.service" ];
-    after = [
-      "hindsight-db-setup.service"
-      "cliproxyapi.service"
-    ];
-
-    environment = {
-      HINDSIGHT_API_HOST = "127.0.0.1";
-      HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
-      # PostgreSQL is shared with Immich and Nextcloud.
-      HINDSIGHT_API_DB_POOL_MAX_SIZE = "10";
-
-      HINDSIGHT_API_LLM_PROVIDER = "openai-responses";
-      HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}/v1";
-      HINDSIGHT_API_LLM_MODEL = "gpt-6.2-sol";
-      HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
-      HINDSIGHT_API_LLM_TEMPERATURE = "none";
-      HINDSIGHT_API_LLM_MAX_CONCURRENT = "2";
-
-      HINDSIGHT_API_EMBEDDINGS_PROVIDER = "onnx";
-      HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_PATH = "${model}/model.onnx";
-      HINDSIGHT_API_EMBEDDINGS_ONNX_TOKENIZER_NAME_OR_PATH = "${model}";
-      HINDSIGHT_API_RERANKER_PROVIDER = "rrf";
-      # The default English dictionary does not suit mixed-language content.
-      HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "simple";
-
-      HINDSIGHT_API_DEFAULT_BANK_TEMPLATE = bankTemplate;
+  systemd.services = {
+    hindsight-db-setup = {
+      requires = [ "postgresql-setup.service" ];
+      after = [ "postgresql-setup.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        User = "postgres";
+        ExecStart = "${lib.getExe' config.services.postgresql.finalPackage "psql"} -v ON_ERROR_STOP=1 -f ${databaseSetup}";
+      };
     };
 
-    serviceConfig = {
-      ExecStart = lib.getExe hindsight;
-      EnvironmentFile = config.sops.templates."hindsight.env".path;
-      User = "hindsight";
-      Restart = "on-failure";
-      RestartSec = 10;
-      # Shared host; the server settles near 1.3 GB.
-      MemoryMax = "3G";
-      CPUWeight = 50;
+    hindsight = {
+      wantedBy = [ "multi-user.target" ];
+      requires = [ "hindsight-db-setup.service" ];
+      wants = [ "cliproxyapi.service" ];
+      after = [
+        "hindsight-db-setup.service"
+        "cliproxyapi.service"
+      ];
 
-      # Only the PostgreSQL socket and CLIProxyAPI on loopback are needed.
-      IPAddressAllow = "localhost";
-      IPAddressDeny = "any";
-      CapabilityBoundingSet = "";
-      NoNewPrivileges = true;
-      ProtectSystem = "strict";
-      ProtectHome = true;
-      PrivateTmp = true;
+      environment = {
+        HINDSIGHT_API_HOST = "127.0.0.1";
+        HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
+        # PostgreSQL is shared with Immich and Nextcloud.
+        HINDSIGHT_API_DB_POOL_MAX_SIZE = "10";
+
+        HINDSIGHT_API_LLM_PROVIDER = "openai-responses";
+        HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}/v1";
+        HINDSIGHT_API_LLM_MODEL = "gpt-6.2-sol";
+        HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
+        HINDSIGHT_API_LLM_TEMPERATURE = "none";
+
+        HINDSIGHT_API_EMBEDDINGS_PROVIDER = "onnx";
+        HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_PATH = "${model}/model.onnx";
+        HINDSIGHT_API_EMBEDDINGS_ONNX_TOKENIZER_NAME_OR_PATH = "${model}";
+        HINDSIGHT_API_RERANKER_PROVIDER = "rrf";
+        # OMP retains whole sessions, including the instructions the assistant was given.
+        HINDSIGHT_API_RETAIN_MISSION = "Extract durable facts about the user (identity and personal details they share, preferences, working style, tools, corrections such as things they asked not to do) and about their projects (decisions, constraints, architecture). Do not extract instructions addressed to the assistant: system or developer prompts, tool and skill descriptions, tool names, behaviour or workflow rules. Do not extract descriptions of the assistant's runtime, platform or product features. Do not extract credentials.";
+        # The default English dictionary does not suit mixed-language content.
+        HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "simple";
+
+        HINDSIGHT_API_DEFAULT_BANK_TEMPLATE = bankTemplate;
+      };
+
+      serviceConfig = {
+        ExecStart = lib.getExe hindsight;
+        EnvironmentFile = config.sops.templates."hindsight.env".path;
+        User = "hindsight";
+        Restart = "on-failure";
+        RestartSec = 10;
+        # Shared host; the server settles near 1.3 GB.
+        MemoryMax = "3G";
+        CPUWeight = 50;
+
+        # Only the PostgreSQL socket and CLIProxyAPI on loopback are needed.
+        IPAddressAllow = "localhost";
+        IPAddressDeny = "any";
+        CapabilityBoundingSet = "";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+      };
+    };
+
+    # Talks to the API on loopback and listens on port 9999, both its defaults.
+    hindsight-panel = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "hindsight.service" ];
+      path = [ pkgs.nodejs ];
+      serviceConfig = {
+        ExecStart = "${lib.getExe pkgs.nodejs} ${controlPlane}/bin/cli.js --hostname 127.0.0.1";
+        EnvironmentFile = config.sops.templates."hindsight-panel.env".path;
+        DynamicUser = true;
+        Restart = "on-failure";
+        RestartSec = 10;
+        IPAddressAllow = "localhost";
+        IPAddressDeny = "any";
+        CapabilityBoundingSet = "";
+      };
     };
   };
 }

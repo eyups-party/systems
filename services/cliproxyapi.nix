@@ -11,6 +11,26 @@
     services.cliproxyapi.settings = {
       server.host = "127.0.0.1";
       observability.logs.logging-to-file = true;
+      # Hide superseded models; image models and the current generation stay listed.
+      oauth.excluded-models = {
+        claude = [
+          "claude-3-*"
+          "claude-opus-4*"
+          "claude-sonnet-4*"
+          "claude-haiku-4*"
+          "claude-opus-5"
+          "claude-sonnet-5"
+          "claude-fable-5"
+          "claude-fable-5-1"
+        ];
+        codex = [
+          "gpt-5*"
+          "gpt-6-astra"
+          "gpt-6-sol"
+          "gpt-6.1-sol"
+          "gpt-6.2-astra"
+        ];
+      };
       access.api-keys = [
         { _secret = config.sops.secrets."cliproxyapi/api-key".path; }
       ];
