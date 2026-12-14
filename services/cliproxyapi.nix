@@ -10,6 +10,7 @@
     # Bind only to loopback; no reverse proxy or open firewall port.
     services.cliproxyapi.settings = {
       server.host = "127.0.0.1";
+      observability.logs.logging-to-file = true;
       access.api-keys = [
         { _secret = config.sops.secrets."cliproxyapi/api-key".path; }
       ];
