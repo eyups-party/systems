@@ -16,6 +16,7 @@
     ../../services/hindsight.nix
     ../../services/immich.nix
     ../../services/nextcloud
+    ../../services/omp.nix
     ../../services/openbot.nix
     ../../services/postgresql.nix
     ../../services/restic.nix
