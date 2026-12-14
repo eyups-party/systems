@@ -13,6 +13,7 @@
     ../../services/btrbk.nix
     ../../services/cliproxyapi.nix
     ../../services/docker.nix
+    ../../services/hindsight.nix
     ../../services/immich.nix
     ../../services/nextcloud
     ../../services/openbot.nix

@@ -1,0 +1,156 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+# Hindsight memory API for OMP. Loopback only, no API key.
+
+let
+  # The slim server lacks the in-process ONNX embedding dependencies.
+  hindsight = pkgs.hindsight-api-slim.overridePythonAttrs (old: {
+    dependencies =
+      old.dependencies
+      ++ (with pkgs.python3Packages; [
+        onnxruntime
+        transformers
+      ]);
+  });
+
+  # Pinned, so the service needs no network at runtime.
+  model =
+    let
+      rev = "614241f622f53c4eeff9890bdc4f31cfecc418b3";
+    in
+    pkgs.linkFarm "multilingual-e5-small-onnx" (
+      lib.mapAttrs
+        (
+          name: hash:
+          pkgs.fetchurl {
+            url = "https://huggingface.co/intfloat/multilingual-e5-small/resolve/${rev}/onnx/${name}";
+            inherit hash;
+          }
+        )
+        {
+          "model.onnx" = "sha256-ykVsBrOpUF3f2RMUCJFt15KQNoMx59drtiHxy6a8hmU=";
+          "config.json" = "sha256-u7fBMz/Es+J/vJzV0gcKq8wdTfuZkXw2M+dy+XVFprY=";
+          "special_tokens_map.json" = "sha256-0FSX8dpSxeCVVMDNh0A3oIPh3Buc/UgDTRxxfxr8B6c=";
+          "tokenizer.json" = "sha256-C0Sp17UcPGJiZkDNoOLC9w/azcJbu9aAODadFOvfTDk=";
+          "tokenizer_config.json" = "sha256-oda8hzSm9jXcFYUIvvAA+OLlp1nH2S+YSyyG5f9TQls=";
+        }
+    );
+
+  # OMP's transcript retention does not redact. Blocking would reject the whole
+  # session document on every later retain once a secret appears in it.
+  bankTemplate = builtins.toJSON {
+    version = "1";
+    bank.memory_defense = {
+      enabled = true;
+      rules = [
+        {
+          on = "sensitive_data";
+          action = "redact";
+          exclude = [
+            "credit_card"
+            "ssn_us"
+          ];
+        }
+      ];
+    };
+  };
+
+  # Not ensureDatabases/ensureUsers: those restart everything behind postgresql.target.
+  # Only pgvector needs a superuser.
+  databaseSetup = pkgs.writeText "hindsight-setup.sql" ''
+    SELECT 'CREATE ROLE hindsight LOGIN'
+      WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hindsight') \gexec
+    SELECT 'CREATE DATABASE hindsight OWNER hindsight'
+      WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'hindsight') \gexec
+    \connect hindsight
+    CREATE EXTENSION IF NOT EXISTS vector;
+    ALTER EXTENSION vector UPDATE;
+  '';
+in
+{
+  sops.templates."hindsight.env" = {
+    restartUnits = [ "hindsight.service" ];
+    content = "HINDSIGHT_API_LLM_API_KEY=${config.sops.placeholder."cliproxyapi/api-key"}";
+  };
+
+  # Immich already adds pgvector; listing it twice builds a different package.
+  services.postgresql.extensions = lib.mkIf (!config.services.immich.enable) (ps: [ ps.pgvector ]);
+
+  systemd.services.hindsight-db-setup = {
+    requires = [ "postgresql-setup.service" ];
+    after = [ "postgresql-setup.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "postgres";
+      ExecStart = "${lib.getExe' config.services.postgresql.finalPackage "psql"} -v ON_ERROR_STOP=1 -f ${databaseSetup}";
+    };
+  };
+
+  # The role name must match the user for peer authentication.
+  users = {
+    groups.hindsight = { };
+    users.hindsight = {
+      isSystemUser = true;
+      group = "hindsight";
+    };
+  };
+
+  systemd.services.hindsight = {
+    wantedBy = [ "multi-user.target" ];
+    requires = [ "hindsight-db-setup.service" ];
+    wants = [ "cliproxyapi.service" ];
+    after = [
+      "hindsight-db-setup.service"
+      "cliproxyapi.service"
+    ];
+
+    environment = {
+      HINDSIGHT_API_HOST = "127.0.0.1";
+      HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
+      # PostgreSQL is shared with Immich and Nextcloud.
+      HINDSIGHT_API_DB_POOL_MAX_SIZE = "10";
+
+      HINDSIGHT_API_LLM_PROVIDER = "openai-responses";
+      HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}/v1";
+      HINDSIGHT_API_LLM_MODEL = "gpt-6.2-sol";
+      HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
+      HINDSIGHT_API_LLM_TEMPERATURE = "none";
+      HINDSIGHT_API_LLM_MAX_CONCURRENT = "2";
+
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER = "onnx";
+      HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_PATH = "${model}/model.onnx";
+      HINDSIGHT_API_EMBEDDINGS_ONNX_TOKENIZER_NAME_OR_PATH = "${model}";
+      HINDSIGHT_API_RERANKER_PROVIDER = "rrf";
+      # The default English dictionary does not suit mixed-language content.
+      HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "simple";
+
+      HINDSIGHT_API_DEFAULT_BANK_TEMPLATE = bankTemplate;
+    };
+
+    serviceConfig = {
+      ExecStart = lib.getExe hindsight;
+      EnvironmentFile = config.sops.templates."hindsight.env".path;
+      User = "hindsight";
+      Restart = "on-failure";
+      RestartSec = 10;
+      # Shared host; the server settles near 1.3 GB.
+      MemoryMax = "3G";
+      CPUWeight = 50;
+
+      # Only the PostgreSQL socket and CLIProxyAPI on loopback are needed.
+      IPAddressAllow = "localhost";
+      IPAddressDeny = "any";
+      CapabilityBoundingSet = "";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+    };
+  };
+}
